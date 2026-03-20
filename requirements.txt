@@ -1,0 +1,11 @@
+streamlit
+openai
+pinecone
+faiss-cpu
+python-dotenv
+pypdf
+numpy
+pandas
+matplotlib
+tiktoken
+cryptography
