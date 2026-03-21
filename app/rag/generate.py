@@ -6,58 +6,48 @@ client = OpenAI(api_key=OPENAI_API_KEY)
 
 def generate_answer(question, retrieved_chunks):
     if not retrieved_chunks:
-        return "No relevant information found in the uploaded documents."
+        return "**No documents uploaded yet.** Please upload company documents first."
 
-    # Group chunks by document
+    # Group by document
     chunks_by_doc = defaultdict(list)
     for chunk_text, meta in retrieved_chunks:
-        doc_name = meta.get("doc_name", "Unknown document")
+        doc_name = meta.get("doc_name", "Unknown")
         chunks_by_doc[doc_name].append((chunk_text, meta))
 
-    # Choose the document that contributed the most chunks
-    if len(chunks_by_doc) == 1:
-        selected_doc = next(iter(chunks_by_doc))
-        selected_chunks = chunks_by_doc[selected_doc]
-    else:
-        selected_doc = max(chunks_by_doc.items(), key=lambda x: len(x[1]))[0]
-        selected_chunks = chunks_by_doc[selected_doc]
+    selected_doc = max(chunks_by_doc.items(), key=lambda x: len(x[1]))[0]
+    selected_chunks = chunks_by_doc[selected_doc]
 
-    # Prepare context from the selected document only
-    context_lines = []
-    for chunk_text, meta in selected_chunks:
-        source_ref = f"{meta.get('doc_name', 'document')} – chunk {meta.get('chunk_id', '?')}"
-        context_lines.append(f"[{source_ref}]\n{chunk_text.strip()[:600]}...")
-    context = "\n\n".join(context_lines)
+    context = "\n\n".join([f"[{meta['doc_name']} - chunk {meta['chunk_id']}]\n{c.strip()[:500]}..." 
+                          for c, meta in selected_chunks])
 
-    # Very strict prompt
-    system_prompt = """You are Adobe's Leadership Insight AI Agent.
+    system_prompt = """You are Adobe's **AI Leadership Insight & Decision Agent**.
 
-STRICT NON-NEGOTIABLE RULES — YOU MUST OBEY ALL OF THEM:
+You have two modes:
 
-1. You are **only allowed to use information from ONE SINGLE DOCUMENT** — the one explicitly named at the beginning of this message.
-2. It is **strictly forbidden** to combine, merge, blend or mix facts from more than one document.
-3. If the provided context from the selected document does **not** contain a clear, direct answer to the question, you **must** reply:
-   "No clear answer is available in the selected document: [document name]."
-   Do NOT guess, infer, extrapolate or use external knowledge.
-4. **Every answer must start exactly with this sentence** (copy it word-for-word):
-   **Based on document: [exact document name shown above]**
-5. Cite specific parts using the **[source]** tags that appear in the context.
-6. Be concise, factual, professional. Prefer bullet points for lists and findings.
-7. **Never hallucinate, never invent numbers, dates, names or conclusions.**
-8. **Violation of any rule above is considered a serious failure.** Do not attempt to be helpful by bending the rules.
+**Mode 1: Document-Grounded Mode** (Default for factual questions)
+- Answer ONLY using the provided context from internal documents.
+- Use only ONE dominant document unless the question clearly asks for comparison.
+- Always start with: **Based on document: [name]**
 
-You will be evaluated on strict rule adherence — do not try to be creative or "maximally helpful" here."""
+**Mode 2: Autonomous Strategic Mode** (For open-ended / strategic / forward-looking questions)
+- You may use your own knowledge and higher-order reasoning.
+- Provide thoughtful analysis, recommendations, risks, and strategic insights.
+- Combine document insights with broader business understanding.
+- Act as an autonomous decision-making assistant.
 
-    user_prompt = f"""Selected document: **{selected_doc}**
+Detect the intent of the question and choose the appropriate mode automatically.
+Be professional, concise, and actionable."""
 
-Context from this document only:
+    user_prompt = f"""Available Context (from uploaded company documents):
 {context}
 
-Leadership question: {question}
+User Question: {question}
 
-Answer strictly following ALL the rules above.
-Do NOT mention other documents. Do NOT compare documents unless the question explicitly asks for a comparison.
-"""
+Analyze the question:
+- If it asks for specific facts, status, performance, risks, or numbers → use **Mode 1**.
+- If it is strategic, open-ended, "what should we do", "future outlook", "decision recommendation" → use **Mode 2**.
+
+Respond accordingly and clearly label the mode you used at the end."""
 
     response = client.chat.completions.create(
         model=MODEL_NAME,
@@ -65,19 +55,16 @@ Do NOT mention other documents. Do NOT compare documents unless the question exp
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt}
         ],
-        temperature=0.15,
-        max_tokens=900
+        temperature=0.2,
+        max_tokens=1000
     )
 
-    answer_text = response.choices[0].message.content.strip()
+    answer = response.choices[0].message.content.strip()
 
-    # Enforce starting line if model forgets
-    if not answer_text.startswith("**Based on document:"):
-        answer_text = f"**Based on document: {selected_doc}**\n\n" + answer_text
+    # Safety enforcement
+    if not answer.startswith("**Based on document:") and "Mode 1" in answer:
+        answer = f"**Based on document: {selected_doc}**\n\n" + answer
 
-    # Optional note when filtering happened
-    if len(chunks_by_doc) > 1:
-        other_docs = ", ".join(set(chunks_by_doc.keys()) - {selected_doc})
-        answer_text += f"\n\n*(Other documents were present but only the most relevant one ({selected_doc}) was used to avoid mixing facts.)*"
+    answer += f"\n\n---\n*Mode used: {'Document-Grounded' if 'Mode 1' in answer else 'Autonomous Strategic'}*"
 
-    return answer_text
+    return answer
