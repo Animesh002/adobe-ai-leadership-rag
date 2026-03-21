@@ -22,7 +22,7 @@ The system automatically decides how to respond based on the query type.
 - 📂 Upload multiple documents (PDF, DOCX, TXT)
 - 🧠 Intelligent dual-mode responses:
   - **Document-Grounded Mode** → strictly based on uploaded data
-  - **Autonomous Strategic Mode** → combines data + business reasoning
+  - **Autonomous Strategic Mode (LLM-driven reasoning over retrieved context)**
 - ⚡ Incremental ingestion (process only new files)
 - 🔄 Auto file organization (`data/processed/`)
 - 📊 Auto-generated charts for:
@@ -32,6 +32,97 @@ The system automatically decides how to respond based on the query type.
 - ☁️ Vector database support:
   - **Pinecone (recommended)**
   - **FAISS (offline fallback)**
+
+---
+
+## 🧠 Problem Understanding
+
+The goal is to build an AI system that helps leadership extract insights and make decisions from unstructured data.
+
+Key challenges:
+
+- Converting unstructured documents into usable knowledge
+- Ensuring factual accuracy while answering queries
+- Supporting both direct Q&A and higher-level strategic reasoning
+
+---
+
+## ⚙️ Assumptions
+
+- Documents are mostly clean and text-heavy
+- Queries are business-focused and high-level
+- Batch ingestion is sufficient (no real-time requirement)
+- Embeddings effectively capture semantic similarity
+- Users prefer concise, structured answers
+
+---
+
+## 🏗️ System Architecture
+
+Documents → Chunking → Embeddings → Vector DB  
+Query → Embedding → Retrieval → LLM → Response
+
+### Components:
+
+- Ingestion Layer (Parsing + Chunking)
+- Embedding Layer
+- Vector Store (Pinecone / FAISS)
+- Retrieval Layer (Top-K search)
+- Generation Layer (LLM)
+
+---
+
+## 🧠 Design Decisions
+
+### RAG over Fine-Tuning
+
+- Keeps knowledge dynamic
+- Reduces cost
+- Improves explainability
+
+### Pinecone + FAISS
+
+- Pinecone for scalability
+- FAISS for offline fallback
+
+### Chunking Strategy
+
+- Fixed size with overlap
+- Improves retrieval accuracy
+
+### Dual Mode System
+
+- Grounded → factual answers
+- Autonomous → strategic insights
+
+---
+
+## ⚖️ Trade-offs
+
+| Decision     | Trade-off                   |
+| ------------ | --------------------------- |
+| Small chunks | Better precision, more cost |
+| Large chunks | More context, less accuracy |
+| Pinecone     | Scalable, needs API         |
+| FAISS        | Local, limited scaling      |
+
+---
+
+## ⚠️ Limitations
+
+- Limited multi-document reasoning
+- No advanced evaluation metrics
+- Possible hallucinations in autonomous mode
+
+---
+
+## 🚀 Future Improvements
+
+- Multi-hop reasoning
+- Evaluation metrics (faithfulness, accuracy)
+- Real-time ingestion
+- Agent workflows
+- Domain-specific fine-tuning
 
 ---
 
